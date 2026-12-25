@@ -119,6 +119,7 @@ https://github.com/user-attachments/assets/a6ec409c-40ff-4fd6-8022-9a81e792881d
   - `emergency_stop` always allowed and never rate-limited
 - **Simulated robot fleet** (3 robots) with a full state machine: `IDLE → MOVING → DELIVERING → CHARGING`, plus `FAULT` and `EMERGENCY_STOPPED`
 - **Seeded, deterministic simulation** for reproducible tests (randomness and time are injected, not hardcoded)
+- -**Single-instance lock** a second server process exits instead of writing to the same database.
 - **Full audit trail**: every tool call, approval or rejection, and reason is stored
 - **Live Streamlit dashboard** with a warehouse map, robot status and AI action log
 - **Analytics notebook** covering utilization, battery trends, task success rate and completion-time distribution
@@ -257,7 +258,6 @@ Being upfront about what this MVP does *not* do:
 
 - Navigate to the Charging zone, plus A* pathfinding and multi-robot collision avoidance
 - Human-in-the-loop approval for `reset_robot`
-- Wire up the singleton lock at server startup
 - WebSocket-based dashboard updates instead of polling
 - Persistent DB connection / WAL mode for higher telemetry write throughput
 - More models (for example gradient boosting) as telemetry grows
