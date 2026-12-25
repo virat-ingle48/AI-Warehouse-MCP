@@ -1,4 +1,5 @@
 import atexit
+import sys
 import threading
 import time
 
@@ -15,6 +16,7 @@ def _tick_loop(sim_engine, lock, interval: float = 1.0) -> None:
 
 if __name__ == "__main__":
     if not acquire_singleton_lock():
+        print("Another server instance is already running. Exiting.", file=sys.stderr)
         raise SystemExit(0)
 
     atexit.register(release_singleton_lock)
