@@ -1,5 +1,7 @@
 # 🏭 AI Warehouse Control System
 
+![tests](https://github.com/virat-ingle48/AI-Warehouse-MCP/actions/workflows/tests.yml/badge.svg)
+
 **Talk to a simulated warehouse in plain English. The AI proposes, a deterministic safety layer decides.**
 
 An MCP (Model Context Protocol) server connects an AI agent (Claude Desktop) to a fleet of simulated warehouse robots. Every command the AI sends passes through a rule-based **Safety Validator** before it can touch the simulation, and every decision is logged. It runs entirely on a laptop, with no hardware needed.
