@@ -20,8 +20,7 @@ Giving an LLM control over anything real is risky: it can hallucinate a robot ID
 
 > **The LLM never mutates system state directly.** It can only call a small set of MCP tools, and each state-changing call is independently validated by plain, testable code.
 
-It started as inspiration from a physical ESP32 warehouse robot I built for a college project. I rebuilt the idea as a pure-software system so it can be developed, tested and demoed without any hardware.
-
+It started as inspiration from a physical ESP32 warehouse robot I built earlier, which I no longer have. I rebuilt the idea as a pure-software system so it can be developed, tested and demoed without any hardware.
 ---
 
 ## 🎥 More demos
@@ -139,7 +138,7 @@ A Logistic Regression model estimates the probability that a task will fail *bef
 
 - Used a **time-based train/test split** to avoid leaking future tasks into training
 - Chose **macro F1 over accuracy** because the classes are imbalanced, and the baseline's higher accuracy is misleading (it never predicts a failure)
-- Route distance and starting battery were the most important features
+- - In the final model, zone-level patterns carry most of the weight. Starting battery has almost no effect, which matches the simulator (fault chance does not depend on battery).
 - **Honest limitation:** failures in the simulation are partly random by design, so predictive power is modest. The tool's response says so explicitly and compares each prediction to the dataset's average failure rate.
 
 Full methodology: [`analytics/MODEL_CARD.md`](analytics/MODEL_CARD.md)
@@ -163,7 +162,7 @@ Full methodology: [`analytics/MODEL_CARD.md`](analytics/MODEL_CARD.md)
 ## 📁 Project Structure
 
 ```
-ai_warehouse_mcp/
+AI-Warehouse-MCP/
 ├── simulation/     # Robot, Warehouse, Task models + tick-based engine
 ├── safety/         # Safety Validator (testable with no MCP or hardware)
 ├── mcp_server/     # FastMCP app wiring validator + engine + database
@@ -184,7 +183,7 @@ ai_warehouse_mcp/
 
 ```powershell
 git clone https://github.com/virat-ingle48/AI-Warehouse-MCP.git
-cd ai_warehouse_mcp
+cd AI-Warehouse-MCP
 
 python -m venv venv
 venv\Scripts\activate
