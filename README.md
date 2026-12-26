@@ -203,7 +203,7 @@ Add this to `%APPDATA%\Claude\claude_desktop_config.json`:
 {
   "mcpServers": {
     "ai-warehouse-mcp": {
-      "command": "C:\\path\\to\\ai_warehouse_mcp\\run_server.bat"
+      "command": "C:\\path\\to\\AI-Warehouse-MCP\\run_server.bat"
     }
   }
 }
@@ -267,4 +267,4 @@ Being upfront about what this MVP does *not* do:
 
 ## 📄 License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE.txt).
