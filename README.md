@@ -88,7 +88,7 @@ https://github.com/user-attachments/assets/a6ec409c-40ff-4fd6-8022-9a81e792881d
 
 | Live dashboard | Claude checks live state first and catches an invalid robot (R5) |
 |:---:|:---:|
-| ![Dashboard](docs/dashboard.png) | ![Invalid robot caught](docs/invalid_robot.png) |
+| ![Dashboard](docs/dashboard.png) | ![Invalid robot caught](docs/invalid_rob.png) |
 
 | ML risk prediction before assigning a task | Audit trail of every AI action |
 |:---:|:---:|
@@ -122,7 +122,7 @@ https://github.com/user-attachments/assets/a6ec409c-40ff-4fd6-8022-9a81e792881d
   - `emergency_stop` always allowed and never rate-limited
 - **Simulated robot fleet** (3 robots) with a full state machine: `IDLE → MOVING → DELIVERING → CHARGING`, plus `FAULT` and `EMERGENCY_STOPPED`
 - **Seeded, deterministic simulation** for reproducible tests (randomness and time are injected, not hardcoded)
--**Single-instance lock:** a second server process exits instead of writing to the same database.
+- **Single-instance lock:** a second server process exits instead of writing to the same database.
 - **Full audit trail**: every tool call, approval or rejection, and reason is stored
 - **Live Streamlit dashboard** with a warehouse map, robot status and AI action log
 - **Analytics notebook** covering utilization, battery trends, task success rate and completion-time distribution
@@ -144,7 +144,6 @@ A Logistic Regression model estimates the probability that a task will fail *bef
 - Chose **macro F1 over accuracy** because the classes are imbalanced, and the baseline's higher accuracy is misleading (it never predicts a failure)
 - In the final model, zone-level patterns carry most of the weight. Starting battery has almost no effect, which matches the simulator (fault chance does not depend on battery).
 - **Honest limitation:** failures in the simulation are partly random by design, so predictive power is modest. The tool's response says so explicitly and compares each prediction to the dataset's average failure rate.
-
 
 ---
 
@@ -171,7 +170,7 @@ AI-Warehouse-MCP/
 ├── mcp_server/     # FastMCP app wiring validator + engine + database
 ├── storage/        # SQLite persistence (telemetry, audit log)
 ├── dashboard/      # Streamlit live view
-├── analytics/      # Data generation, EDA notebook, ML notebook, model card
+├── analytics/      # Data generation, EDA notebook, ML notebook
 ├── tests/          # automated tests across every layer
 ├── config/         # shared constants (battery threshold, grid size, ...)
 ├── docs/           # screenshots and architecture diagram
@@ -182,7 +181,7 @@ AI-Warehouse-MCP/
 
 ## 🚀 Getting Started
 
-**Prerequisites:** Python 3.10+, Claude Desktop
+**Prerequisites:** Python 3.12+, Claude Desktop
 
 ```powershell
 git clone https://github.com/virat-ingle48/AI-Warehouse-MCP.git
@@ -267,4 +266,4 @@ Being upfront about what this MVP does *not* do:
 
 ## 📄 License
 
-MIT. See [LICENSE](LICENSE.txt).
+GPL-3.0. See [LICENSE](LICENSE).
