@@ -23,6 +23,7 @@ Giving an LLM control over anything real is risky: it can hallucinate a robot ID
 > **The LLM never mutates system state directly.** It can only call a small set of MCP tools, and each state-changing call is independently validated by plain, testable code.
 
 It started as inspiration from a physical ESP32 warehouse robot I built earlier, which I no longer have. I rebuilt the idea as a pure-software system so it can be developed, tested and demoed without any hardware.
+
 ---
 
 ## 🎥 More demos
@@ -121,7 +122,7 @@ https://github.com/user-attachments/assets/a6ec409c-40ff-4fd6-8022-9a81e792881d
   - `emergency_stop` always allowed and never rate-limited
 - **Simulated robot fleet** (3 robots) with a full state machine: `IDLE → MOVING → DELIVERING → CHARGING`, plus `FAULT` and `EMERGENCY_STOPPED`
 - **Seeded, deterministic simulation** for reproducible tests (randomness and time are injected, not hardcoded)
-- -**Single-instance lock** a second server process exits instead of writing to the same database.
+-**Single-instance lock:** a second server process exits instead of writing to the same database.
 - **Full audit trail**: every tool call, approval or rejection, and reason is stored
 - **Live Streamlit dashboard** with a warehouse map, robot status and AI action log
 - **Analytics notebook** covering utilization, battery trends, task success rate and completion-time distribution
@@ -141,10 +142,9 @@ A Logistic Regression model estimates the probability that a task will fail *bef
 
 - Used a **time-based train/test split** to avoid leaking future tasks into training
 - Chose **macro F1 over accuracy** because the classes are imbalanced, and the baseline's higher accuracy is misleading (it never predicts a failure)
-- - In the final model, zone-level patterns carry most of the weight. Starting battery has almost no effect, which matches the simulator (fault chance does not depend on battery).
+- In the final model, zone-level patterns carry most of the weight. Starting battery has almost no effect, which matches the simulator (fault chance does not depend on battery).
 - **Honest limitation:** failures in the simulation are partly random by design, so predictive power is modest. The tool's response says so explicitly and compares each prediction to the dataset's average failure rate.
 
-Full methodology: [`analytics/MODEL_CARD.md`](analytics/MODEL_CARD.md)
 
 ---
 
@@ -251,7 +251,6 @@ Being upfront about what this MVP does *not* do:
 - Robots charge **in place** when the battery is low, instead of navigating to the Charging zone.
 - Movement is simple step-by-step toward the target, with no pathfinding or collision avoidance.
 - `reset_robot` is callable by the AI for demo purposes. In production it should require human approval.
-- A single-instance file lock exists (`storage/lock.py`) but is not yet wired into the server entry point.
 - The ML model is trained on simulated data, so it demonstrates the workflow, not real-world accuracy.
 
 ---
