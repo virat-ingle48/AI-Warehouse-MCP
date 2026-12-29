@@ -1,0 +1,664 @@
+<title>AI Warehouse Control System</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Interactive project report for AI Warehouse Control System, a personal Python project: an MCP server that lets Claude Desktop control a simulated robot warehouse behind a rule-based safety validator. Includes demo videos, screenshots, architecture diagram, a working safety-rule checker, a risk-model calculator, test summary and setup steps. Similar to an engineering case study or portfolio write-up.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Plan. Layout: report with sticky contents rail on the left, one reading column, demos and tools inline.
+   Palette: drafting-paper neutral with blue ink; red reserved for safety, green for approved, amber for caution. */
+:root{
+  --bg:#f5f6f8; --surface:#ffffff; --surface2:#eef1f5; --ink:#0f172a; --muted:#566074; --line:#d6dbe4;
+  --accent:#2457d6; --accent-ink:#ffffff; --accent-soft:#e3ebfd;
+  --safe:#c0352b; --safe-soft:#fbe9e7; --ok:#1c7c47; --ok-soft:#e1f4e9; --warn:#a56a0a; --warn-soft:#fbf0d9;
+  --code-bg:#0f172a; --code-ink:#e2e8f0;
+  --f-display:"Space Grotesk",system-ui,sans-serif; --f-body:"Inter",system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --zone-storage:#bfd6fb; --zone-pickup:#bfe8cd; --zone-pack:#fbd9b3; --zone-disp:#f6c3bd; --zone-charge:#f5e6a3; --robot:#5b3fd1;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0b1020; --surface:#121a2e; --surface2:#18223b; --ink:#e8edf7; --muted:#9aa6bd; --line:#27334f;
+  --accent:#7ba2ff; --accent-ink:#0b1020; --accent-soft:#1b2a52;
+  --safe:#ff8a80; --safe-soft:#3a1b1d; --ok:#5fd39a; --ok-soft:#12301f; --warn:#f0b955; --warn-soft:#352810;
+  --code-bg:#070b16; --code-ink:#dbe4f3;
+  --zone-storage:#26406e; --zone-pickup:#21503a; --zone-pack:#5a3d1f; --zone-disp:#5b2a2a; --zone-charge:#56491b; --robot:#a99bff; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0b1020; --surface:#121a2e; --surface2:#18223b; --ink:#e8edf7; --muted:#9aa6bd; --line:#27334f;
+  --accent:#7ba2ff; --accent-ink:#0b1020; --accent-soft:#1b2a52;
+  --safe:#ff8a80; --safe-soft:#3a1b1d; --ok:#5fd39a; --ok-soft:#12301f; --warn:#f0b955; --warn-soft:#352810;
+  --code-bg:#070b16; --code-ink:#dbe4f3;
+  --zone-storage:#26406e; --zone-pickup:#21503a; --zone-pack:#5a3d1f; --zone-disp:#5b2a2a; --zone-charge:#56491b; --robot:#a99bff; color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.65 var(--f-body);padding-block:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+a{color:var(--accent)}
+h1,h2,h3{font-family:var(--f-display);line-height:1.15;margin:0;text-wrap:balance}
+h2{font-size:clamp(1.6rem,3.2vw,2.1rem);font-weight:700;letter-spacing:-.01em}
+h3{font-size:1.15rem;font-weight:600;margin:1.8rem 0 .5rem}
+p{margin:.6rem 0 1rem;max-width:68ch}
+code{font-family:var(--f-mono);font-size:.86em;background:var(--surface2);padding:.1em .38em;border-radius:4px}
+.shell{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:220px minmax(0,1fr);gap:48px;padding-block:24px 80px}
+nav.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 20px);align-self:start;max-height:calc(100vh - 40px);overflow:auto;font-size:.88rem}
+nav.toc .brand{font:700 .95rem var(--f-display);margin-bottom:14px;display:block;color:var(--ink);text-decoration:none}
+nav.toc ol{list-style:none;margin:0;padding:0;border-left:1px solid var(--line)}
+nav.toc a{display:block;padding:5px 0 5px 14px;color:var(--muted);text-decoration:none;border-left:2px solid transparent;margin-left:-1px}
+nav.toc a:hover{color:var(--ink)}
+nav.toc a.on{color:var(--accent);border-left-color:var(--accent);font-weight:600}
+.themebtn{margin-top:16px;font:500 .8rem var(--f-body);background:none;border:1px solid var(--line);color:var(--muted);padding:6px 10px;border-radius:6px;cursor:pointer}
+.themebtn:hover{color:var(--ink);border-color:var(--muted)}
+main section{padding-top:56px;scroll-margin-top:12px}
+main section>h2+p{margin-top:.8rem}
+.eyebrow{font:500 .78rem var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+/* hero */
+.hero{padding-top:12px}
+.hero h1{font-size:clamp(2.3rem,6vw,3.9rem);font-weight:700;letter-spacing:-.025em}
+.hero .lead{font-size:1.2rem;color:var(--muted);max-width:56ch;margin:14px 0 18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px;padding:0;list-style:none}
+.chips li{font:500 .78rem var(--f-mono);padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted)}
+.btn{display:inline-block;font:600 .92rem var(--f-body);padding:10px 16px;border-radius:8px;text-decoration:none;background:var(--accent);color:var(--accent-ink);border:1px solid var(--accent);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:26px}
+.vid{width:100%;border-radius:10px;border:1px solid var(--line);background:#000;display:block;aspect-ratio:16/9}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.stat b{display:block;font:700 2rem var(--f-display);color:var(--accent);line-height:1}
+.stat span{font-size:.85rem;color:var(--muted)}
+.rule{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--safe);border-radius:8px;padding:16px 18px;margin:20px 0;max-width:68ch}
+.rule b{font-family:var(--f-display)}
+.note{background:var(--warn-soft);border-left:4px solid var(--warn);padding:12px 16px;border-radius:6px;margin:16px 0;max-width:72ch;font-size:.95rem}
+/* tabs */
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 12px}
+.tab{font:500 .85rem var(--f-body);padding:7px 12px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--muted);cursor:pointer}
+.tab[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.cap{font-size:.95rem;color:var(--muted);max-width:70ch;margin:10px 0 0}
+.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}
+.shot{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;margin:0}
+.shot button{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
+.shot img{width:100%;height:auto;display:block;border-radius:6px;background:#111}
+.shot figcaption{font-size:.84rem;color:var(--muted);padding:8px 4px 2px}
+.shot.wide{grid-column:1/-1}
+dialog#lb{border:0;padding:0;background:transparent;max-width:96vw;max-height:94vh}
+dialog#lb::backdrop{background:rgba(5,8,18,.82)}
+dialog#lb img{max-width:96vw;max-height:90vh;display:block;border-radius:8px}
+/* diagram */
+.diagram{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;overflow-x:auto}
+.diagram svg{width:100%;min-width:620px;height:auto;display:block}
+.nd rect{fill:var(--surface2);stroke:var(--line);stroke-width:1.2;transition:all .2s}
+.nd text{fill:var(--ink);font:500 12px var(--f-body)}
+.nd text.t{font-weight:700;font-family:var(--f-display);font-size:13px}
+.nd.on rect{stroke:var(--accent);stroke-width:2.5;fill:var(--accent-soft)}
+.nd.safe rect{stroke:var(--safe)}
+.grp{fill:none;stroke:var(--line);stroke-dasharray:4 4}
+.grp-l{fill:var(--muted);font:500 11px var(--f-mono)}
+.ar{stroke:var(--muted);stroke-width:1.5;fill:none}
+.ar.dash{stroke-dasharray:5 4}
+.al{fill:var(--muted);font:italic 11px var(--f-body)}
+.stepper{display:flex;gap:10px;align-items:flex-start;margin-top:16px;flex-wrap:wrap}
+.stepper .txt{flex:1 1 320px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-height:96px}
+.stepper .txt b{font-family:var(--f-display)}
+.stepper .ctl{display:flex;gap:8px}
+.stepper .ctl button{font:600 .85rem var(--f-body);padding:8px 14px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+/* tables */
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface);margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 .74rem var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:var(--surface2)}
+tr:last-child td{border-bottom:0}
+td.n{font-family:var(--f-mono);font-size:.85em;white-space:nowrap}
+.tag{display:inline-block;font:600 .7rem var(--f-mono);padding:2px 8px;border-radius:999px;letter-spacing:.03em}
+.tag.r{background:var(--surface2);color:var(--muted)} .tag.w{background:var(--safe-soft);color:var(--safe)} .tag.m{background:var(--accent-soft);color:var(--accent)}
+/* tools */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;margin:18px 0}
+.panel h3{margin-top:0}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+label{display:flex;flex-direction:column;gap:4px;font:500 .78rem var(--f-mono);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+select,input[type=number]{font:400 .95rem var(--f-body);padding:8px 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-transform:none;letter-spacing:0}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.verdict{margin-top:16px;padding:14px 16px;border-radius:8px;border:1px solid var(--line);font-size:.97rem}
+.verdict.ok{background:var(--ok-soft);border-color:var(--ok)} .verdict.no{background:var(--safe-soft);border-color:var(--safe)}
+.verdict b{font-family:var(--f-display);font-size:1.1rem}
+.verdict .chk{font:400 .8rem var(--f-mono);color:var(--muted);margin-top:8px}
+.big{font:700 2.6rem var(--f-display);line-height:1}
+.bar{height:10px;border-radius:5px;background:var(--surface2);overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .25s}
+.coef{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr) 58px;gap:6px 10px;align-items:center;font-size:.82rem;margin-top:10px}
+.coef .nm{font-family:var(--f-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.coef .tr{position:relative;height:14px;background:var(--surface2);border-radius:3px}
+.coef .tr:before{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--muted)}
+.coef .tr i{position:absolute;top:2px;bottom:2px;border-radius:2px}
+.coef .v{font-family:var(--f-mono);text-align:right;color:var(--muted)}
+/* map */
+.mapwrap{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:20px;align-items:start}
+.map svg{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.zn{cursor:pointer;stroke:var(--muted);stroke-width:.06}
+.zn:hover,.zn.sel{stroke:var(--accent);stroke-width:.18}
+.mapinfo{font-size:.93rem}
+.bars{display:grid;gap:8px;margin:12px 0}
+.bars .row{display:grid;grid-template-columns:150px minmax(0,1fr) 44px;gap:10px;align-items:center;font-size:.86rem}
+.bars .track{height:12px;background:var(--surface2);border-radius:6px;overflow:hidden}
+.bars .track i{display:block;height:100%;background:var(--accent)}
+.bars .track i.alt{background:var(--muted)}
+pre.cmd{position:relative;margin:12px 0;background:var(--code-bg);color:var(--code-ink);border-radius:10px;padding:16px 70px 16px 18px;overflow-x:auto;font:400 .85rem/1.6 var(--f-mono)}
+pre.cmd button{position:absolute;top:10px;right:10px;font:500 .72rem var(--f-mono);background:#1e293b;color:#cbd5e1;border:1px solid #334155;border-radius:6px;padding:4px 9px;cursor:pointer}
+.prompts{display:grid;gap:8px;padding:0;list-style:none;margin:12px 0}
+.prompts li{display:flex;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px 8px 14px;font-size:.93rem}
+.prompts li span{flex:1}
+.prompts button{font:500 .72rem var(--f-mono);background:var(--surface2);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:4px 9px;cursor:pointer}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.list{padding-left:1.1rem;margin:.4rem 0 1rem;max-width:68ch}
+.list li{margin:.3rem 0}
+.done,.todo{list-style:none;padding:0;margin:.6rem 0}
+.done li,.todo li{padding-left:26px;position:relative;margin:.45rem 0}
+.done li:before{content:"";position:absolute;left:3px;top:.45em;width:12px;height:6px;border-left:2px solid var(--ok);border-bottom:2px solid var(--ok);transform:rotate(-45deg)}
+.todo li:before{content:"";position:absolute;left:2px;top:.4em;width:11px;height:11px;border:2px solid var(--muted);border-radius:3px}
+footer{margin-top:72px;padding-top:26px;border-top:1px solid var(--line);color:var(--muted);font-size:.93rem}
+footer p{max-width:70ch}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:900px){
+  .shell{grid-template-columns:minmax(0,1fr);gap:0}
+  nav.toc{position:static;max-height:none;margin-bottom:8px}
+  nav.toc ol{display:flex;flex-wrap:wrap;gap:2px 14px;border:0}
+  nav.toc a{border:0;padding:3px 0;margin:0}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mapwrap,.two,.shots{grid-template-columns:minmax(0,1fr)}
+  .bars .row{grid-template-columns:110px minmax(0,1fr) 40px}
+  .coef{grid-template-columns:minmax(100px,140px) minmax(0,1fr) 52px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+
+<div class="shell">
+<nav class="toc" aria-label="Contents">
+  <a class="brand" href="#top">AI Warehouse<br>Control System</a>
+  <ol id="tocList">
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#demos">Demos</a></li>
+    <li><a href="#architecture">Architecture</a></li>
+    <li><a href="#safety">Safety validator</a></li>
+    <li><a href="#tools">MCP tools</a></li>
+    <li><a href="#simulation">Simulation</a></li>
+    <li><a href="#data">Data and dashboard</a></li>
+    <li><a href="#ml">Risk model</a></li>
+    <li><a href="#testing">Testing</a></li>
+    <li><a href="#usage">Setup and usage</a></li>
+    <li><a href="#decisions">Decisions</a></li>
+    <li><a href="#limits">Limits and next</a></li>
+  </ol>
+  <button class="themebtn" id="themeBtn" type="button">Switch theme</button>
+</nav>
+
+<main id="top">
+<header class="hero">
+  <div class="eyebrow">Project report</div>
+  <h1>AI Warehouse Control System</h1>
+  <p class="lead">An MCP server that lets an AI assistant run a simulated robot warehouse. Every command passes a deterministic safety check first.</p>
+  <ul class="chips"><li>MCP server</li><li>Safety validator</li><li>SQLite + Streamlit</li><li>scikit-learn risk model</li><li>47 passing tests</li></ul>
+  <div class="btns">
+    <a class="btn" href="https://github.com/virat-ingle48/AI-Warehouse-MCP" target="_blank" rel="noopener">View code on GitHub</a>
+    <a class="btn ghost" href="#demos">Watch the demos</a>
+  </div>
+  <video class="vid" src="media/move.mp4" autoplay muted loop playsinline controls preload="metadata" aria-label="Demo: a plain-English command moves a robot"></video>
+  <p class="cap">"Move R1 from Storage to Dispatch." Claude calls <code>assign_task</code>, the validator approves it, R1 moves on the live dashboard (left), and the audit log records it. Claude Desktop is on the right.</p>
+  <div class="stats">
+    <div class="stat"><b>10</b><span>MCP tools</span></div>
+    <div class="stat"><b>3</b><span>simulated robots</span></div>
+    <div class="stat"><b>47</b><span>automated tests</span></div>
+    <div class="stat"><b>0</b><span>hardware needed</span></div>
+  </div>
+</header>
+
+<section id="overview">
+  <div class="eyebrow">01 Overview</div>
+  <h2>What it is and why I built it</h2>
+  <p>This is a warehouse simulation that I can control by typing in plain English into Claude Desktop. Claude has ten tools. The tools that change anything go through a Safety Validator before they reach the simulated robots, and every decision is stored in an audit log. It all runs on one laptop.</p>
+  <div class="rule"><b>The core rule.</b> The language model never changes system state directly. It can only call a small set of MCP tools, and each tool that changes state is checked by ordinary, testable code first.</div>
+  <p>Letting a model act on a real system is risky. It can invent a robot ID, ignore a low battery or repeat a command in a loop. So the model understands the request and picks a tool, and plain code decides whether the action is allowed.</p>
+  <h3>Where it came from</h3>
+  <p>I built a physical ESP32 warehouse robot earlier, but I no longer have it. I did not want to drop the idea, so I rebuilt it as software that I can develop, test and demo anywhere. The MCP idea came from an article about building MCP servers in Python. The simulator, validator, database, dashboard, analytics and the ML model are my own design. It took about 45 days in my 5th semester to get a basic working version.</p>
+  <ul class="list">
+    <li><b>Simulation engine:</b> 15x15 grid, five zones, three robots, battery drain and random faults, run by a state machine.</li>
+    <li><b>Safety Validator:</b> a separate rule engine, tested on its own.</li>
+    <li><b>Data layer:</b> SQLite stores telemetry for every tick and an audit log of every state-changing call.</li>
+    <li><b>Dashboard and analytics:</b> a live Streamlit map and a Pandas/Plotly notebook.</li>
+    <li><b>ML:</b> a small model that estimates a task's failure risk before it is assigned.</li>
+  </ul>
+</section>
+
+<section id="demos">
+  <div class="eyebrow">02 Demos</div>
+  <h2>See it working</h2>
+  <p>Each clip is a split screen: the live dashboard on the left, Claude Desktop on the right.</p>
+  <div class="tabs" role="tablist" id="demoTabs"></div>
+  <video class="vid" id="demoVid" controls playsinline preload="metadata"></video>
+  <p class="cap" id="demoCap"></p>
+  <div class="note"><b>About the two invalid-input clips.</b> Claude often catches obvious mistakes itself by checking the fleet first. The Safety Validator is the independent backstop for when it does not: it rejects bad commands whatever the agent decides, and each rejection is stored with <code>approved = 0</code>. The rules are covered by <code>tests/test_validator.py</code>.</div>
+  <h3>Screenshots</h3>
+  <div class="shots">
+    <figure class="shot"><button type="button" data-src="img/dashboard.png" aria-label="Enlarge dashboard screenshot"><img src="img/dashboard.png" alt="Live dashboard with warehouse map and robot battery cards" width="1205" height="916" loading="lazy"></button><figcaption>Live dashboard: map and robot status.</figcaption></figure>
+    <figure class="shot"><button type="button" data-src="img/risk.png" aria-label="Enlarge risk prediction screenshot"><img src="img/risk.png" alt="Claude explaining a 56.4 percent predicted failure risk" width="982" height="522" loading="lazy"></button><figcaption>Risk prediction before assigning a task.</figcaption></figure>
+    <figure class="shot"><button type="button" data-src="img/invalid-robot.png" aria-label="Enlarge invalid robot screenshot"><img src="img/invalid-robot.png" alt="Claude replying that robot R5 does not exist" width="1032" height="341" loading="lazy"></button><figcaption>Claude checks the fleet first and finds there is no R5.</figcaption></figure>
+    <figure class="shot"><button type="button" data-src="img/audit.png" aria-label="Enlarge audit log screenshot"><img src="img/audit.png" alt="Terminal output of the audit log showing approved assign_task calls" width="837" height="122" loading="lazy"></button><figcaption>Audit log: every approved <code>assign_task</code> call.</figcaption></figure>
+  </div>
+  <dialog id="lb"><img alt="" id="lbImg"></dialog>
+</section>
+
+<section id="architecture">
+  <div class="eyebrow">03 Architecture</div>
+  <h2>How the pieces fit</h2>
+  <p>Click Next to follow one command through the system.</p>
+  <div class="diagram">
+  <svg viewBox="0 0 760 560" role="img" aria-label="Architecture: Claude Desktop calls the MCP tool layer, writes pass through the safety validator to the simulation engine, and SQLite stores telemetry and audit data read by the dashboard and notebook">
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+    <g class="nd" id="n-client"><rect x="250" y="8" width="260" height="46" rx="8"/><text class="t" x="380" y="29" text-anchor="middle">Claude Desktop</text><text x="380" y="45" text-anchor="middle">natural-language agent</text></g>
+    <path class="ar" d="M380 54V92" marker-end="url(#ah)"/><text class="al" x="390" y="78">MCP over stdio</text>
+    <rect class="grp" x="20" y="92" width="720" height="108" rx="10"/><text class="grp-l" x="34" y="110">MCP SERVER (PYTHON + FASTMCP)</text>
+    <g class="nd" id="n-tools"><rect x="44" y="124" width="250" height="56" rx="8"/><text class="t" x="169" y="148" text-anchor="middle">Tool layer</text><text x="169" y="166" text-anchor="middle">10 MCP tools</text></g>
+    <g class="nd safe" id="n-val"><rect x="410" y="124" width="300" height="56" rx="8"/><text class="t" x="560" y="148" text-anchor="middle">Safety Validator</text><text x="560" y="166" text-anchor="middle">deterministic rules, no LLM</text></g>
+    <path class="ar" d="M294 152H410" marker-end="url(#ah)"/><text class="al" x="318" y="146">write calls</text>
+    <g class="nd" id="n-ml"><rect x="20" y="268" width="210" height="64" rx="8"/><text class="t" x="125" y="294" text-anchor="middle">ML risk model</text><text x="125" y="312" text-anchor="middle">Logistic Regression</text></g>
+    <path class="ar" d="M125 200V268" marker-end="url(#ah)"/><text class="al" x="135" y="238">risk query</text>
+    <rect class="grp" x="290" y="232" width="450" height="136" rx="10"/><text class="grp-l" x="304" y="250">SIMULATION ENGINE (1 TICK PER SECOND)</text>
+    <g class="nd" id="n-eng"><rect x="304" y="262" width="205" height="42" rx="7"/><text class="t" x="406" y="280" text-anchor="middle">Tick engine</text><text x="406" y="296" text-anchor="middle">move, battery, faults</text></g>
+    <g class="nd" id="n-task"><rect x="522" y="262" width="205" height="42" rx="7"/><text class="t" x="624" y="280" text-anchor="middle">Task lifecycle</text><text x="624" y="296" text-anchor="middle">PENDING to COMPLETED</text></g>
+    <g class="nd" id="n-grid"><rect x="304" y="314" width="205" height="42" rx="7"/><text class="t" x="406" y="332" text-anchor="middle">Warehouse grid</text><text x="406" y="348" text-anchor="middle">15x15, 5 zones</text></g>
+    <g class="nd" id="n-fleet"><rect x="522" y="314" width="205" height="42" rx="7"/><text class="t" x="624" y="332" text-anchor="middle">Robot fleet</text><text x="624" y="348" text-anchor="middle">R1, R2, R3 state machine</text></g>
+    <path class="ar" d="M560 180V232" marker-end="url(#ah)"/><text class="al" x="570" y="212">approved only</text>
+    <rect class="grp" x="20" y="404" width="720" height="82" rx="10"/><text class="grp-l" x="34" y="422">SQLITE (warehouse.db)</text>
+    <g class="nd" id="n-tel"><rect x="44" y="432" width="300" height="44" rx="7"/><text class="t" x="194" y="451" text-anchor="middle">telemetry</text><text x="194" y="467" text-anchor="middle">position, battery, state per tick</text></g>
+    <g class="nd" id="n-aud"><rect x="410" y="432" width="300" height="44" rx="7"/><text class="t" x="560" y="451" text-anchor="middle">audit_log</text><text x="560" y="467" text-anchor="middle">every write call, decision, reason</text></g>
+    <path class="ar" d="M400 368V432" marker-end="url(#ah)"/><text class="al" x="408" y="396">every tick</text>
+    <path class="ar dash" d="M730 200V432" marker-end="url(#ah)"/><text class="al" transform="translate(722 330) rotate(90)">every decision logged</text>
+    <path class="ar dash" d="M60 404V332" marker-end="url(#ah)"/><text class="al" x="68" y="372">trained on simulated tasks</text>
+    <g class="nd" id="n-dash"><rect x="90" y="516" width="250" height="38" rx="7"/><text class="t" x="215" y="533" text-anchor="middle">Live dashboard</text><text x="215" y="547" text-anchor="middle">Streamlit, 2 s refresh</text></g>
+    <g class="nd" id="n-nb"><rect x="420" y="516" width="250" height="38" rx="7"/><text class="t" x="545" y="533" text-anchor="middle">Analytics notebook</text><text x="545" y="547" text-anchor="middle">Pandas + Plotly</text></g>
+    <path class="ar" d="M215 486V516" marker-end="url(#ah)"/><path class="ar" d="M545 486V516" marker-end="url(#ah)"/>
+  </svg>
+  </div>
+  <div class="stepper">
+    <div class="txt" id="stepTxt" aria-live="polite"></div>
+    <div class="ctl"><button type="button" id="prevStep">Back</button><button type="button" id="nextStep">Next</button></div>
+  </div>
+  <div class="tw"><table>
+    <thead><tr><th>Component</th><th>Responsibility</th><th>Technology</th></tr></thead>
+    <tbody>
+      <tr><td>MCP tool layer</td><td>Defines the ten tools and wires validator, engine and database together.</td><td>FastMCP</td></tr>
+      <tr><td>Safety Validator</td><td>Approves or rejects every state-changing command. No MCP or hardware imports, so it can be tested alone.</td><td>Python</td></tr>
+      <tr><td>Simulation engine</td><td>Owns robot, task and warehouse state and advances everything one tick at a time.</td><td>Python</td></tr>
+      <tr><td>Telemetry and audit</td><td>Stores robot state per tick, and each tool call with its decision and reason.</td><td>SQLite</td></tr>
+      <tr><td>ML risk model</td><td>Estimates the chance a task will fail before it is assigned.</td><td>scikit-learn, joblib</td></tr>
+      <tr><td>Dashboard, notebook</td><td>Read-only views of the same database.</td><td>Streamlit, Pandas, Plotly</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="safety">
+  <div class="eyebrow">04 Safety validator</div>
+  <h2>Try the rules yourself</h2>
+  <p>The validator never changes anything. It receives a proposed command, looks at the current warehouse and returns approved or rejected with a reason. Set up a situation below and see what it decides.</p>
+  <div class="panel" id="vpanel">
+    <h3>Assign-task checker</h3>
+    <div class="form">
+      <label>Robot<select id="vRobot"><option>R1</option><option>R2</option><option>R3</option><option>R5</option></select></label>
+      <label>From zone<select id="vFrom"></select></label>
+      <label>To zone<select id="vTo"></select></label>
+      <label>Robot state<select id="vState"><option>IDLE</option><option>MOVING</option><option>DELIVERING</option><option>CHARGING</option><option>FAULT</option><option>EMERGENCY_STOPPED</option></select></label>
+      <label>Battery <span id="vBatL">80%</span><input type="range" id="vBat" min="0" max="100" value="80"></label>
+      <label>Approved in last 10 s<select id="vRate"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+    </div>
+    <div class="verdict" id="vOut" aria-live="polite"></div>
+    <p class="cap" style="margin-top:12px">This is a JavaScript copy of the rules in <code>safety/validator.py</code>, written so you can experiment here. The real validator is Python and has its own tests. "Unknown" cases are R5 and the zone named Delivery.</p>
+  </div>
+  <div class="tw"><table>
+    <thead><tr><th>Order</th><th>Rule</th><th>Applies to</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td class="n">1</td><td>Unknown robot ID</td><td>assign, stop, reset</td><td>Rejected</td></tr>
+      <tr><td class="n">2</td><td>Unknown pickup or dispatch zone</td><td>assign</td><td>Rejected</td></tr>
+      <tr><td class="n">3</td><td>Robot in FAULT or EMERGENCY_STOPPED</td><td>assign</td><td>Rejected, state named in the reason</td></tr>
+      <tr><td class="n">4</td><td>Robot not IDLE</td><td>assign</td><td>Rejected</td></tr>
+      <tr><td class="n">5</td><td>Battery at or below 20% (one shared constant)</td><td>assign</td><td>Rejected</td></tr>
+      <tr><td class="n">6</td><td>3 approved assignments already in the last 10 s</td><td>assign</td><td>Rejected (rate limit)</td></tr>
+      <tr><td class="n">7</td><td>Emergency stop</td><td>emergency_stop</td><td>Approved for any existing robot, no rate limit</td></tr>
+      <tr><td class="n">8</td><td>Robot not in FAULT or EMERGENCY_STOPPED</td><td>reset_robot</td><td>Rejected</td></tr>
+    </tbody></table></div>
+  <p>Stopping must always work, while restarting is deliberate. <code>reset_robot</code> is open to the agent here only so the demo is complete. A real system would ask a human first.</p>
+</section>
+
+<section id="tools">
+  <div class="eyebrow">05 MCP tools</div>
+  <h2>Ten tools, three that write</h2>
+  <p>The agent picks tools from their names and descriptions. <code>assign_task</code> uses generic <code>from_zone</code> and <code>to_zone</code> because an earlier version with <code>pickup_zone</code> and <code>dispatch_zone</code> made the agent assume every task goes from Pickup to Dispatch.</p>
+  <div class="tabs" id="toolFilter" role="tablist"><button class="tab" role="tab" aria-selected="true" data-f="all" type="button">All 10</button><button class="tab" role="tab" aria-selected="false" data-f="r" type="button">Read-only</button><button class="tab" role="tab" aria-selected="false" data-f="w" type="button">State-changing</button></div>
+  <div class="tw"><table>
+    <thead><tr><th>Tool</th><th>Type</th><th>What it does</th></tr></thead>
+    <tbody id="toolRows"></tbody></table></div>
+  <p>Read-only tools are not audit-logged. The audit log is for actions that change state.</p>
+</section>
+
+<section id="simulation">
+  <div class="eyebrow">06 Simulation</div>
+  <h2>The warehouse</h2>
+  <p>A 15x15 grid with five zones. Robots travel to the centre of a zone, one cell per tick, x first and then y. Click a zone, or pick two to see the route length the ML model uses.</p>
+  <div class="mapwrap">
+    <div class="map"><svg id="mapSvg" viewBox="-0.6 -0.6 16.2 16.2" role="img" aria-label="Warehouse grid with five zones and three robots"></svg></div>
+    <div class="mapinfo">
+      <div class="panel" style="margin-top:0">
+        <div class="form"><label>From<select id="dFrom"></select></label><label>To<select id="dTo"></select></label></div>
+        <p id="dOut" style="margin:14px 0 0"></p>
+      </div>
+      <p id="zInfo" class="cap">Select a zone on the map.</p>
+    </div>
+  </div>
+  <p>Distance is Manhattan distance: <code>|x1 - x2| + |y1 - y2|</code>. The robot moves along the grid and cannot cut diagonally, so a straight-line distance would understate its trip.</p>
+  <h3>Robot states</h3>
+  <div class="tw"><table>
+    <thead><tr><th>State</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="n">IDLE</td><td>Free to take a task when battery is above 20%.</td></tr>
+      <tr><td class="n">MOVING</td><td>Heading to the pickup zone. Each step uses 0.5% battery and has a 2% chance of a fault.</td></tr>
+      <tr><td class="n">DELIVERING</td><td>Carrying to the destination zone. Arriving completes the task.</td></tr>
+      <tr><td class="n">CHARGING</td><td>Gains 5% per tick until full. It charges where it stands, which is a simplification.</td></tr>
+      <tr><td class="n">FAULT</td><td>A random failure. The task is marked FAILED and the robot needs a reset.</td></tr>
+      <tr><td class="n">EMERGENCY_STOPPED</td><td>Set by <code>emergency_stop</code> at any time. The task fails and the robot needs a reset.</td></tr>
+    </tbody></table></div>
+  <p>Randomness, time and the telemetry sink are passed into the engine instead of being hardcoded, so a seeded run repeats exactly and rate-limit tests never need to wait. A background thread ticks the engine once per second, and one lock is shared with every tool handler so a tick and a tool call never change a robot at the same moment.</p>
+</section>
+
+<section id="data">
+  <div class="eyebrow">07 Data and dashboard</div>
+  <h2>One database, two processes</h2>
+  <p>Claude Desktop starts the MCP server as its own process, and the dashboard runs as a separate one, so they cannot share Python objects. SQLite is the shared source of truth: the server writes, the dashboard and notebook read. A single-instance lock makes a second server process exit instead of writing to the same file.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Table</th><th>Columns</th><th>Written when</th></tr></thead>
+    <tbody>
+      <tr><td class="n">telemetry</td><td>id, tick, robot_id, x, y, battery, state, recorded_at</td><td>Every tick, for every robot</td></tr>
+      <tr><td class="n">audit_log</td><td>id, tool_name, arguments, approved, reason, result, recorded_at</td><td>Every assign_task, emergency_stop and reset_robot call</td></tr>
+    </tbody></table></div>
+  <p>The dashboard (see the screenshot above) redraws every two seconds, so a command typed into Claude shows up on the map almost at once. The analytics notebook covers robot utilization, battery trends, task success rate and completion time in ticks, using synthetic data from a seeded headless run (3000 ticks).</p>
+</section>
+
+<section id="ml">
+  <div class="eyebrow">08 Risk model</div>
+  <h2>Predicting task failure, and what it can't do</h2>
+  <p>Before a task is assigned, <code>predict_task_risk</code> estimates how likely it is to fail. The target is FAILED (1) or COMPLETED (0). Features are battery at assignment, Manhattan distance between zone centres, and one-hot robot, from-zone and to-zone. The data is 223 simulated tasks: 135 completed, 88 failed.</p>
+  <h3>Why macro F1 and a time-based split</h3>
+  <p>60% of tasks complete, so a model that always says "completed" scores 0.69 accuracy while catching no failures. Macro F1 averages both classes equally and exposes that. I split by time (first 178 tasks train, last 45 test), so the model is never trained on later tasks to predict earlier ones.</p>
+  <div class="bars" id="f1Bars"></div>
+  <div class="tw"><table>
+    <thead><tr><th>Model (45 test tasks)</th><th>Macro F1</th><th>Accuracy</th><th>FAILED precision / recall / F1</th><th>Confusion [[TN, FP],[FN, TP]]</th></tr></thead>
+    <tbody>
+      <tr><td>Baseline: always COMPLETED</td><td>0.41</td><td>0.69</td><td>0.00 / 0.00 / 0.00</td><td class="n">n/a</td></tr>
+      <tr><td><b>Logistic Regression (used)</b></td><td><b>0.62</b></td><td>0.67</td><td>0.47 / 0.50 / 0.48</td><td class="n">[[23, 8], [7, 7]]</td></tr>
+      <tr><td>Random Forest (depth 5)</td><td>0.57</td><td>0.62</td><td>0.40 / 0.43 / 0.41</td><td class="n">[[22, 9], [8, 6]]</td></tr>
+    </tbody></table></div>
+  <div class="panel">
+    <h3>Run the real model</h3>
+    <p style="margin-top:0">These are the actual coefficients saved in <code>ml_model.joblib</code>. Change the inputs and compare with what Claude would report.</p>
+    <div class="form">
+      <label>Robot<select id="mRobot"><option>R1</option><option>R2</option><option>R3</option></select></label>
+      <label>From zone<select id="mFrom"></select></label>
+      <label>To zone<select id="mTo"></select></label>
+      <label>Battery <span id="mBatL">91%</span><input type="range" id="mBat" min="20" max="100" value="91"></label>
+    </div>
+    <div style="margin-top:16px"><span class="big" id="mPct">0%</span> <span class="cap" id="mCmp"></span></div>
+    <div class="bar"><i id="mBar" style="width:0"></i></div>
+    <p class="cap" id="mDist"></p>
+    <h3>What the model learned</h3>
+    <p class="cap" style="margin-top:0">Each bar is a coefficient. Positive pushes toward FAILED. Battery is almost exactly zero, which fits the simulator, where a fault does not depend on battery.</p>
+    <div class="coef" id="coefs"></div>
+  </div>
+  <div class="note"><b>Read this model modestly.</b> Failures in the simulation are partly random by design, so no model can predict one task with confidence. The test set has 45 tasks and 14 failures, so 0.62 against 0.57 is a hint, not a verdict. Zone indicators carry more weight than route length, and with 223 rows they are noisy. For example, a longer route can score lower than a shorter one that starts in a high-weight zone. The model also sees zone-to-zone distance only, not the trip to the pickup zone. It demonstrates the workflow, not real-world accuracy.</div>
+</section>
+
+<section id="testing">
+  <div class="eyebrow">09 Testing</div>
+  <h2>47 tests, run on every push</h2>
+  <p>Run them with <code>pytest -v</code>. GitHub Actions runs the same command on each push.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Area</th><th>What is checked</th></tr></thead>
+    <tbody>
+      <tr><td>Robot, warehouse, task</td><td>Initial state, low-battery availability, zone lookup, out-of-bounds, task transitions and duration.</td></tr>
+      <tr><td>Simulation engine</td><td>Movement, a full task lifecycle, charging, guaranteed-failure marks a task FAILED, emergency stop, reset.</td></tr>
+      <tr><td>Safety Validator</td><td>Every rule, rate limiting with a fake clock, and that emergency stop is approved even in FAULT.</td></tr>
+      <tr><td>Database</td><td>Telemetry and audit writes and reads, per-robot filtering, latest row per robot.</td></tr>
+      <tr><td>MCP tools</td><td>Tool discovery and calls through FastMCP's in-memory client. Approvals and rejections are both audit-logged.</td></tr>
+      <tr><td>Single-instance lock</td><td>A second instance is blocked while the first is alive, and a stale lock file is reclaimed.</td></tr>
+    </tbody></table></div>
+  <ul class="list">
+    <li>The validator and engine are tested separately from each other and from MCP.</li>
+    <li>Randomness and time are injected, so tests are deterministic and never call <code>sleep</code>.</li>
+    <li>The server is built by a <code>build_app()</code> factory, so every test gets a fresh warehouse and a temporary database.</li>
+  </ul>
+</section>
+
+<section id="usage">
+  <div class="eyebrow">10 Setup and usage</div>
+  <h2>Run it yourself</h2>
+  <p>You need Python 3.12 or newer and Claude Desktop. Commands are for Windows.</p>
+  <h3>Install and test</h3>
+  <pre class="cmd"><button type="button" data-copy>Copy</button><code>git clone https://github.com/virat-ingle48/AI-Warehouse-MCP.git
+cd AI-Warehouse-MCP
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+pytest -v</code></pre>
+  <h3>Connect to Claude Desktop</h3>
+  <p>Add this to <code>%APPDATA%\Claude\claude_desktop_config.json</code> with your real path, then fully quit and reopen Claude Desktop.</p>
+  <pre class="cmd"><button type="button" data-copy>Copy</button><code>{
+  "mcpServers": {
+    "ai-warehouse-mcp": {
+      "command": "C:\\path\\to\\AI-Warehouse-MCP\\run_server.bat"
+    }
+  }
+}</code></pre>
+  <p>Let Claude Desktop start the server. The single-instance lock stops a second copy from sharing the database, but starting one by hand is still not needed.</p>
+  <h3>Start the dashboard</h3>
+  <pre class="cmd"><button type="button" data-copy>Copy</button><code>venv\Scripts\activate
+streamlit run dashboard/app.py</code></pre>
+  <h3>Things to try in Claude Desktop</h3>
+  <ul class="prompts" id="promptList"></ul>
+  <h3>Check the audit trail and retrain the model</h3>
+  <pre class="cmd"><button type="button" data-copy>Copy</button><code>python check_audit.py
+python analytics/generate_sample_data.py
+jupyter notebook analytics/ml_model.ipynb</code></pre>
+  <h3>If something looks wrong</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td>Tools do not appear in Claude Desktop</td><td>Invalid config JSON, or the app was not fully quit.</td><td>Check the JSON and quit Claude Desktop from the system tray.</td></tr>
+      <tr><td>Risk tool says the model is unavailable</td><td>The three .joblib files are not in the project root.</td><td>Run the ML notebook, or run from the project root.</td></tr>
+      <tr><td>Dashboard is empty</td><td>The server has not started, so there is no telemetry yet.</td><td>Open Claude Desktop first, then refresh.</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="decisions">
+  <div class="eyebrow">11 Design choices</div>
+  <h2>Key engineering decisions and why</h2>
+  <div class="tw"><table>
+    <thead><tr><th>Decision</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>Validator is a separate, plain component</td><td>Safety must not depend on the model or the transport, and it can be unit-tested alone.</td></tr>
+      <tr><td>Inject rng, clock and telemetry sink</td><td>Deterministic tests, and the engine knows nothing about the database.</td></tr>
+      <tr><td><code>build_app()</code> factory, not module globals</td><td>Shared state made tests depend on each other. A factory gives each test a fresh system.</td></tr>
+      <tr><td>SQLite as the shared source of truth</td><td>Server and dashboard are separate processes.</td></tr>
+      <tr><td>One lock around simulation state</td><td>The tick thread and tool handlers must not change a robot at the same moment.</td></tr>
+      <tr><td>Single-instance file lock</td><td>Two servers writing one database made robots fault randomly. The OS releases the lock if the server crashes.</td></tr>
+      <tr><td>One shared battery threshold</td><td>Robot and validator use the same constant, so the rules cannot drift apart.</td></tr>
+      <tr><td>Time-based split and macro F1</td><td>No future-data leakage, and a do-nothing baseline cannot look good.</td></tr>
+      <tr><td>Report model limits openly</td><td>The tool says its answer is an estimate and compares it with the average.</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="limits">
+  <div class="eyebrow">12 Limits and next</div>
+  <h2>What it does not do yet</h2>
+  <div class="two">
+    <div><h3 style="margin-top:0">Known limits</h3>
+      <ul class="todo">
+        <li>Robots charge where they stand instead of driving to the Charging zone.</li>
+        <li>Movement has no pathfinding and no collision avoidance between robots.</li>
+        <li><code>reset_robot</code> is open to the agent for the demo. It should need human approval.</li>
+        <li>Telemetry grows forever (about 72,000 rows in my own database), so it needs a retention policy.</li>
+        <li>The model is trained on simulated data.</li>
+      </ul></div>
+    <div><h3 style="margin-top:0">Next steps</h3>
+      <ul class="todo">
+        <li>Navigate to the Charging zone, then A* pathfinding.</li>
+        <li>Human approval before a reset.</li>
+        <li>Push updates to the dashboard over WebSockets instead of polling.</li>
+        <li>Add the trip to the pickup zone as a model feature.</li>
+      </ul></div>
+  </div>
+  <h3>Done so far</h3>
+  <ul class="done">
+    <li>Simulation, safety validator, MCP server with ten tools</li>
+    <li>SQLite telemetry and audit log, single-instance lock</li>
+    <li>Live dashboard, analytics notebook, risk model</li>
+    <li>47 tests and a CI workflow</li>
+  </ul>
+</section>
+
+<footer>
+  <p><b>Built by <a href="https://github.com/virat-ingle48" target="_blank" rel="noopener">virat-ingle48</a></b>, a computer science student with a data science specialization, exploring how AI agents can control systems safely: MCP tools, rule-based safety checks, simulation and a small ML model.</p>
+  <p>Thanks to Claude by Anthropic, which I used as a learning and debugging assistant while building this: for explanations of new concepts, help tracking down bugs, and feedback on my code.</p>
+  <p>Released under GPL-3.0. Source: <a href="https://github.com/virat-ingle48/AI-Warehouse-MCP" target="_blank" rel="noopener">github.com/virat-ingle48/AI-Warehouse-MCP</a></p>
+</footer>
+</main>
+</div>
+
+<script>
+(function(){
+  var $=function(s,r){return (r||document).querySelector(s)}, $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+
+  /* theme toggle */
+  var root=document.documentElement;
+  $('#themeBtn').addEventListener('click',function(){
+    var dark=root.getAttribute('data-theme')?root.getAttribute('data-theme')==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;
+    root.setAttribute('data-theme',dark?'light':'dark');
+  });
+
+  /* scroll spy */
+  var links=$$('#tocList a'), secs=links.map(function(a){return $(a.getAttribute('href'))});
+  function spy(){var y=window.scrollY+120,cur=0;secs.forEach(function(s,i){if(s&&s.offsetTop<=y)cur=i});links.forEach(function(a,i){a.classList.toggle('on',i===cur)})}
+  window.addEventListener('scroll',spy,{passive:true});spy();
+
+  /* demos */
+  var demos=[
+    {t:'Plain English moves a robot',v:'media/move.mp4',c:'"Move R1 from Storage to Dispatch." Claude checks the warehouse, calls assign_task, R1 moves on the dashboard, and the audit log shows an approved entry.'},
+    {t:'Risk before acting',v:'media/risk.mp4',c:'"What is the risk of moving r1 charging to dispatch?" The model predicts 56.4% against a 39.5% dataset average. Claude explains it as a 21-step route where every step carries a small chance of failure.'},
+    {t:'Loose wording',v:'media/loose.mp4',c:'"move r3 storage to packaging" has lowercase names and no "from". Claude still resolves the robot and zones and calls assign_task. The model handles the language; the validator and engine decide what happens.'},
+    {t:'Health check',v:'media/health.mp4',c:'"Is any robot faulty?" Claude checks each robot through the tools (Claude Desktop asks permission first) and reports that all three are healthy. No fault happens in this clip.'},
+    {t:'Unknown robot',v:'media/invalid-robot.mp4',c:'"move r5 from packging to storage." There is no R5. Claude checks the fleet, sees only R1 to R3, refuses and offers R2 or R3. No command reaches the simulation.'},
+    {t:'Unknown zone',v:'media/invalid-zone.mp4',c:'"move r2 from charging to delivery." There is no Delivery zone. Claude lists the real zones and asks whether Dispatch was meant.'}
+  ];
+  var tabs=$('#demoTabs'),vid=$('#demoVid'),cap=$('#demoCap');
+  demos.forEach(function(d,i){var b=document.createElement('button');b.type='button';b.className='tab';b.setAttribute('role','tab');b.textContent=d.t;b.addEventListener('click',function(){pick(i,true)});tabs.appendChild(b)});
+  function pick(i,play){var d=demos[i];$$('.tab',tabs).forEach(function(b,j){b.setAttribute('aria-selected',j===i)});vid.src=d.v;cap.textContent=d.c;if(play){var p=vid.play();if(p&&p.catch)p.catch(function(){})}}
+  pick(0,false);
+
+  /* lightbox */
+  var lb=$('#lb'),lbi=$('#lbImg');
+  $$('.shot button').forEach(function(b){b.addEventListener('click',function(){lbi.src=b.getAttribute('data-src');lbi.alt=$('img',b).alt;if(lb.showModal)lb.showModal()})});
+  lb.addEventListener('click',function(){lb.close()});
+
+  /* architecture stepper */
+  var steps=[
+    {n:['n-client'],h:'You ask Claude Desktop',t:'A plain-English request such as "Move R1 from Storage to Dispatch".'},
+    {n:['n-client','n-tools'],h:'Claude picks a tool',t:'It chooses assign_task and fills in robot_id, from_zone and to_zone, over MCP on stdio.'},
+    {n:['n-tools','n-val'],h:'The validator checks the command',t:'Eight deterministic rules run. If one fails, the agent gets a clear reason and nothing changes.'},
+    {n:['n-val','n-eng','n-task','n-fleet','n-grid'],h:'Only approved commands reach the simulation',t:'The engine creates the task and sends the robot toward the pickup zone. It advances once per second.'},
+    {n:['n-eng','n-tel','n-aud'],h:'Everything is written to SQLite',t:'Each tick adds telemetry rows. Each state-changing call adds an audit_log row, approved or rejected.'},
+    {n:['n-tel','n-aud','n-dash','n-nb','n-ml'],h:'Other parts read the same data',t:'The dashboard and notebook read the database. The ML model, trained on past simulated tasks, answers risk queries.'}
+  ],si=0;
+  function showStep(){var s=steps[si];$$('.nd').forEach(function(n){n.classList.remove('on')});s.n.forEach(function(id){var e=document.getElementById(id);if(e)e.classList.add('on')});
+    $('#stepTxt').innerHTML='<b>Step '+(si+1)+' of '+steps.length+': '+s.h+'</b><br>'+s.t}
+  $('#nextStep').addEventListener('click',function(){si=(si+1)%steps.length;showStep()});
+  $('#prevStep').addEventListener('click',function(){si=(si+steps.length-1)%steps.length;showStep()});
+  showStep();
+
+  /* zones */
+  var Z={Storage:{x:0,y:0,w:4,h:4,c:'--zone-storage'},Pickup:{x:5,y:0,w:3,h:3,c:'--zone-pickup'},Packaging:{x:9,y:0,w:3,h:3,c:'--zone-pack'},Dispatch:{x:13,y:5,w:2,h:3,c:'--zone-disp'},Charging:{x:0,y:13,w:3,h:2,c:'--zone-charge'}};
+  var zn=Object.keys(Z);
+  function ctr(n){var z=Z[n];return [z.x+Math.floor(z.w/2),z.y+Math.floor(z.h/2)]}
+  function dist(a,b){var p=ctr(a),q=ctr(b);return Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1])}
+  function fill(sel,list,extra){sel.innerHTML='';list.concat(extra||[]).forEach(function(n){var o=document.createElement('option');o.textContent=n;sel.appendChild(o)})}
+
+  /* validator mirror (same order as safety/validator.py) */
+  fill($('#vFrom'),zn,['Delivery']);fill($('#vTo'),zn,['Delivery']);$('#vTo').selectedIndex=3;
+  function validate(){
+    var r=$('#vRobot').value,f=$('#vFrom').value,t=$('#vTo').value,st=$('#vState').value,bat=+$('#vBat').value,rate=+$('#vRate').value;
+    $('#vBatL').textContent=bat+'%';
+    var res=null,checks=[];
+    function step(n,ok){checks.push((ok?'pass ':'FAIL ')+n)}
+    if(r==='R5'){res='Unknown robot_id: R5';step('1 robot exists',false)}else step('1 robot exists',true);
+    if(!res){if(!Z[f]){res='Unknown pickup_zone: '+f;step('2 zones exist',false)}else if(!Z[t]){res='Unknown dispatch_zone: '+t;step('2 zones exist',false)}else step('2 zones exist',true)}
+    if(!res){if(st==='FAULT'||st==='EMERGENCY_STOPPED'){res='Robot '+r+' is in '+st+' state and cannot accept tasks';step('3 not faulted or stopped',false)}else step('3 not faulted or stopped',true)}
+    if(!res){if(st!=='IDLE'){res='Robot '+r+' is not idle (current state: '+st+')';step('4 robot is idle',false)}else step('4 robot is idle',true)}
+    if(!res){if(bat<=20){res='Robot '+r+' battery too low ('+bat+'%)';step('5 battery above 20%',false)}else step('5 battery above 20%',true)}
+    if(!res){if(rate>=3){res='Rate limit exceeded for robot '+r+': max 3 commands per 10.0s';step('6 within rate limit',false)}else step('6 within rate limit',true)}
+    var o=$('#vOut');
+    if(res){o.className='verdict no';o.innerHTML='<b>Rejected</b><br>'+esc(res)+'<div class="chk">Rejection is stored in audit_log with approved = 0. The robot receives no task.</div>'}
+    else{o.className='verdict ok';o.innerHTML='<b>Approved</b><br>'+esc(r)+' goes '+esc(f)+' to '+esc(t)+' ('+dist(f,t)+' steps).<div class="chk">Approved calls are recorded and the robot is sent to the pickup zone.</div>'}
+  }
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  $$('#vpanel select,#vpanel input').forEach(function(e){e.addEventListener('input',validate)});validate();
+
+  /* tools table */
+  var tools=[
+    ['get_warehouse_status','r','Current tick, plus position, battery and state of every robot.'],
+    ['get_robot_status(robot_id)','r','Detailed status of one robot, including its current task.'],
+    ['get_warehouse_layout','r','Zone names and types, so the agent looks up valid values instead of guessing.'],
+    ['get_task_history','r','Every task with status, zones, assigned robot and duration.'],
+    ['get_robot_telemetry_history(robot_id?, limit)','r','Recent telemetry rows from SQLite, optionally for one robot.'],
+    ['get_audit_log(limit)','r','The audit trail: each state-changing call, whether it was approved, and why.'],
+    ['predict_task_risk(robot_id, from_zone, to_zone)','m','Failure probability for a task that is not assigned yet, compared with the dataset average.'],
+    ['assign_task(robot_id, from_zone, to_zone)','w','Validated, then creates a task and sends the robot to the first zone. Audit-logged either way.'],
+    ['emergency_stop(robot_id)','w','Stops the robot and fails its active task. Always allowed for an existing robot.'],
+    ['reset_robot(robot_id)','w','Only for FAULT or EMERGENCY_STOPPED robots. Returns them to IDLE.']
+  ];
+  var tb=$('#toolRows');
+  function drawTools(f){tb.innerHTML='';tools.forEach(function(t){var kind=t[1]==='w'?'w':'r';if(f!=='all'&&f!==kind)return;
+    var tag=t[1]==='w'?'<span class="tag w">WRITE</span>':t[1]==='m'?'<span class="tag m">READ + ML</span>':'<span class="tag r">READ</span>';
+    var tr=document.createElement('tr');tr.innerHTML='<td class="n">'+esc(t[0])+'</td><td>'+tag+'</td><td>'+esc(t[2])+'</td>';tb.appendChild(tr)})}
+  drawTools('all');
+  $$('#toolFilter .tab').forEach(function(b){b.addEventListener('click',function(){$$('#toolFilter .tab').forEach(function(x){x.setAttribute('aria-selected',x===b)});drawTools(b.getAttribute('data-f'))})});
+
+  /* map */
+  var svg=$('#mapSvg'),NS='http://www.w3.org/2000/svg';
+  function mk(n,a,txt){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(txt)e.textContent=txt;return e}
+  for(var i=0;i<=15;i++){svg.appendChild(mk('line',{x1:i,y1:0,x2:i,y2:15,stroke:'var(--line)','stroke-width':.04}));svg.appendChild(mk('line',{x1:0,y1:i,x2:15,y2:i,stroke:'var(--line)','stroke-width':.04}))}
+  for(var j=0;j<15;j++){svg.appendChild(mk('text',{x:j+.5,y:-.15,'text-anchor':'middle','font-size':.5,fill:'var(--muted)'},j));svg.appendChild(mk('text',{x:-.15,y:j+.68,'text-anchor':'end','font-size':.5,fill:'var(--muted)'},j))}
+  zn.forEach(function(n){var z=Z[n];var r=mk('rect',{x:z.x,y:z.y,width:z.w,height:z.h,fill:'var(--'+z.c.slice(2)+')',class:'zn','data-z':n,tabindex:0,role:'button','aria-label':n+' zone'});
+    svg.appendChild(r);svg.appendChild(mk('text',{x:z.x+.15,y:z.y+.6,'font-size':.55,'font-weight':700,fill:'var(--ink)','pointer-events':'none'},n));
+    r.addEventListener('click',function(){selZone(n)});r.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();selZone(n)}})});
+  [['R1',1,1],['R2',6,1],['R3',12,6]].forEach(function(r){svg.appendChild(mk('circle',{cx:r[1]+.5,cy:r[2]+.5,r:.42,fill:'var(--robot)',stroke:'var(--surface)','stroke-width':.08,'pointer-events':'none'}));svg.appendChild(mk('text',{x:r[1]+.5,y:r[2]+.68,'text-anchor':'middle','font-size':.42,'font-weight':700,fill:'#fff','pointer-events':'none'},r[0]))});
+  function selZone(n){$$('.zn').forEach(function(e){e.classList.toggle('sel',e.getAttribute('data-z')===n)});var z=Z[n],c=ctr(n);$('#zInfo').textContent=n+': cells x '+z.x+' to '+(z.x+z.w-1)+', y '+z.y+' to '+(z.y+z.h-1)+' ('+z.w+'x'+z.h+'). Robots head for its centre at ('+c[0]+', '+c[1]+').'}
+  fill($('#dFrom'),zn);fill($('#dTo'),zn);$('#dTo').selectedIndex=3;
+  function drawDist(){var a=$('#dFrom').value,b=$('#dTo').value,p=ctr(a),q=ctr(b);$('#dOut').innerHTML='<b>'+dist(a,b)+' steps</b> from ('+p[0]+', '+p[1]+') to ('+q[0]+', '+q[1]+'): '+Math.abs(p[0]-q[0])+' across and '+Math.abs(p[1]-q[1])+' down or up.'}
+  $('#dFrom').addEventListener('input',drawDist);$('#dTo').addEventListener('input',drawDist);drawDist();
+
+  /* ML */
+  var M={b:-1.2184212369777774,c:{battery_at_assignment:0.00016454976622872207,distance:0.053196712835342004,robot_id_R1:0.10664448755076542,robot_id_R2:-0.1436102215708452,robot_id_R3:0.03490259642832591,from_zone_Charging:0.4858209757721685,from_zone_Dispatch:0.25866993703689556,from_zone_Packaging:-0.2238251946647744,from_zone_Pickup:-0.5386912235782022,from_zone_Storage:0.01596236784242561,to_zone_Charging:0.26239328243913074,to_zone_Dispatch:-0.24889003021344974,to_zone_Packaging:0.34996375784431416,to_zone_Pickup:-0.4490511292399767,to_zone_Storage:0.08352098157830115},base:0.39461883408071746};
+  fill($('#mFrom'),zn);fill($('#mTo'),zn);$('#mFrom').value='Charging';$('#mTo').value='Dispatch';
+  function ml(){var r=$('#mRobot').value,f=$('#mFrom').value,t=$('#mTo').value,bat=+$('#mBat').value;$('#mBatL').textContent=bat+'%';
+    var d=dist(f,t),z=M.b+M.c.battery_at_assignment*bat+M.c.distance*d+M.c['robot_id_'+r]+M.c['from_zone_'+f]+M.c['to_zone_'+t],p=1/(1+Math.exp(-z));
+    $('#mPct').textContent=(Math.round(p*1000)/10)+'%';$('#mBar').style.width=(p*100)+'%';
+    $('#mCmp').textContent='predicted failure risk. Dataset average: '+(Math.round(M.base*1000)/10)+'%.';
+    $('#mDist').textContent='Route: '+d+' steps ('+f+' to '+t+'). Moving battery from 20% to 100% changes this by under 2 percentage points.'}
+  $$('#mRobot,#mFrom,#mTo,#mBat').forEach(function(e){e.addEventListener('input',ml)});ml();
+  var co=$('#coefs'),keys=Object.keys(M.c).sort(function(a,b){return Math.abs(M.c[b])-Math.abs(M.c[a])}),mx=0.6;
+  keys.forEach(function(k){var v=M.c[k],w=Math.min(Math.abs(v)/mx,1)*50;
+    var n=document.createElement('div');n.className='nm';n.textContent=k;n.title=k;
+    var tr=document.createElement('div');tr.className='tr';var bar=document.createElement('i');bar.style.width=w+'%';bar.style.left=v>=0?'50%':(50-w)+'%';bar.style.background=v>=0?'var(--safe)':'var(--ok)';tr.appendChild(bar);
+    var val=document.createElement('div');val.className='v';val.textContent=(v>=0?'+':'')+v.toFixed(3);
+    co.appendChild(n);co.appendChild(tr);co.appendChild(val)});
+  var f1=[['Baseline (always COMPLETED)',0.41,1],['Random Forest',0.57,0],['Logistic Regression (used)',0.62,0]];
+  var fb=$('#f1Bars');f1.forEach(function(r){var d=document.createElement('div');d.className='row';d.innerHTML='<span>'+esc(r[0])+'</span><div class="track"><i class="'+(r[2]?'alt':'')+'" style="width:'+(r[1]*100)+'%"></i></div><b>'+r[1].toFixed(2)+'</b>';fb.appendChild(d)});
+  var cap2=document.createElement('p');cap2.className='cap';cap2.textContent='Macro F1 on the 45-task test set. Higher is better.';fb.parentNode.insertBefore(cap2,fb.nextSibling);
+
+  /* prompts + copy */
+  var pr=['What zones exist in this warehouse?','What is the risk of moving R1 from Charging to Dispatch?','Move R1 from Storage to Dispatch','Move R5 from Packaging to Storage','Is any robot faulty?','Emergency stop R3, then reset R3','Show me the audit log'];
+  var pl=$('#promptList');pr.forEach(function(p){var li=document.createElement('li');li.innerHTML='<span></span><button type="button">Copy</button>';$('span',li).textContent=p;$('button',li).setAttribute('data-text',p);pl.appendChild(li)});
+  function copy(text,btn){var old=btn.textContent;function ok(){btn.textContent='Copied';setTimeout(function(){btn.textContent=old},1400)}
+    function fb(){var ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok()}catch(e){}document.body.removeChild(ta)}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(ok,fb)}else fb()}
+  $$('pre.cmd button').forEach(function(b){b.addEventListener('click',function(){copy($('code',b.parentNode).textContent,b)})});
+  $$('#promptList button').forEach(function(b){b.addEventListener('click',function(){copy(b.getAttribute('data-text'),b)})});
+})();
+</script>
